@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Scopa Napoletana - Partita & Partita Solitaria</title>
+<style>
+:root {
+--felt-1: #1e6b4b;
+--felt-2: #12442f;
+--accent: #f4c430;
+--card-w: clamp(54px, 12.5vw, 96px);
+--card-h: calc(var(--card-w) * 1.45);
+--radius: clamp(6px, 1.4vw, 12px);
+}
+
+* {
+box-sizing: border-box;
+user-select: none;
+-webkit-tap-highlight-color: transparent;
+}
+
+body {
+margin: 0;
+min-height: 100vh;
+background: radial-gradient(circle at 50% 35%, var(--felt-1), var(--felt-2));
+color: #fff;
+font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+align-items: center;
+padding: clamp(8px, 2vw, 18px);
+gap: 10px;
+overflow-x: hidden;
+}
+
+header {
+width: 100%;
+max-width: 920px;
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+background: rgba(0, 0, 0, 0.25);
+padding: 8px 14px;
+border-radius: 14px;
+}
+
+.mode-boxes {
+display: flex;
+gap: 8px;
+align-items: center;
+}
+
+.mode-box {
+background: rgba(255, 255, 255, 0.14);
+border: 2px solid rgba(255, 255, 255, 0.25);
+color: #fff;
+border-radius: 10px;
+padding: 6px 12px;
+font-weight: 800;
+font-size: clamp(12px, 1.9vw, 14px);
+cursor: pointer;
+transition: all 0.15s ease;
+}
+
+.mode-box.active {
+background: var(--accent);
+color: #16241d;
+border-color: var(--accent);
+box-shadow: 0 0 12px rgba(244, 196, 48, 0.45);
+}
+
+.score-bar {
+display: flex;
+gap: 14px;
+font-weight: 700;
+font-size: clamp(13px, 2.2vw, 16px);
+}
+
+.score-bar span b {
+color: var(--accent);
+}
+
+.actions {
+display: flex;
+gap: 8px;
+}
+
+button.action-btn {
+background: var(--accent);
+color: #16241d;
+border: none;
+border-radius: 999px;
+padding: 7px 14px;
+font-weight: 800;
+font-size: clamp(12px, 1.9vw, 14px);
+cursor: pointer;
+box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+button.action-btn:hover { filter: brightness(1.06); }
+button.action-btn:active { transform: scale(0.95); }
+
+button.action-btn.secondary {
+background: rgba(255, 255, 255, 0.16);
+color: #fff;
+}
+
+.zone {
+width: 100%;
+max-width: 920px;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 6px;
+}
+
+.zone.hidden {
+display: none;
+}
+
+.zone-label {
+font-size: clamp(11px, 1.8vw, 13px);
+text-transform: uppercase;
+letter-spacing: 0.08em;
+opacity: 0.85;
+display: flex;
+gap: 12px;
+align-items: center;
+}
+
+.hand-row, .table-row {
+display: flex;
+flex-wrap: wrap;
+justify-content: center;
+align-items: center;
+gap: clamp(8px, 2vw, 16px);
+min-height: calc(var(--card-h) + 8px);
+width: 100%;
+}
+
+.table-box {
+width: 100%;
+max-width: 920px;
+background: rgba(0, 0, 0, 0.16);
+border: 1.5px dashed rgba(255, 255, 255, 0.22);
+border-radius: 18px;
+padding: clamp(10px, 2.2vw, 18px);
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 10px;
+}
+
+.status-banner {
+min-height: 24px;
+font-weight: 700;
+font-size: clamp(13px, 2.2vw, 16px);
+color: var(--accent);
+text-align: center;
+}
+
+/* Carte napoletane stilizzate */
+.card {
+width: var(--card-w);
+height: var(--card-h);
+border-radius: var(--radius);
+background: linear-gradient(165deg, #fffdf7 0%, #f3ead3 100%);
+border: 2px solid #d4c39a;
+box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+padding: clamp(4px, 0.9vw, 8px);
+cursor: pointer;
+position: relative;
+touch-action: none;
+transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.card:hover {
+transform: translateY(-4px);
+}
+
+.card.selected {
+transform: translateY(-10px);
+border-color: var(--accent);
+box-shadow: 0 0 0 3px var(--accent), 0 10px 18px rgba(0, 0, 0, 0.45);
+}
+
+.card.highlight-capture {
+border-color: #4ade80;
+box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.85), 0 8px 16px rgba(0, 0, 0, 0.4);
+}
+
+.card.back {
+background: repeating-linear-gradient(
+45deg,
+#7c2d12,
+#7c2d12 7px,
+#9a3412 7px,
+#9a3412 14px
+);
+border-color: #fde68a;
+cursor: default;
+}
+
+.card.back:hover {
+transform: none;
+}
+
+.c-top, .c-bot {
+display: flex;
+align-items: center;
+justify-content: space-between;
+font-weight: 900;
+line-height: 1;
+font-size: clamp(12px, 2.2vw, 18px);
+}
+
+.c-bot {
+transform: rotate(180deg);
+}
+
+.c-center {
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+gap: 2px;
+pointer-events: none;
+}
+
+.suit-icon {
+font-size: clamp(20px, 4.4vw, 34px);
+line-height: 1;
+}
+
+.suit-name {
+font-size: clamp(9px, 1.5vw, 12px);
+font-weight: 800;
+text-transform: uppercase;
+letter-spacing: 0.04em;
+}
+
+.suit-denari { color: #b45309; }
+.suit-coppe { color: #b91c1c; }
+.suit-spade { color: #1d4ed8; }
+.suit-bastoni{ color: #15803d; }
+
+.dragging-ghost {
+position: fixed;
+pointer-events: none;
+z-index: 999;
+transform: translate(-50%, -50%) scale(1.06) rotate(2deg);
+box-shadow: 0 14px 26px rgba(0, 0, 0, 0.5);
+}
+
+.modal-backdrop {
+position: fixed;
+inset: 0;
+background: rgba(0, 0, 0, 0.72);
+display: none;
+align-items: center;
+justify-content: center;
+padding: 16px;
+z-index: 200;
+}
+
+.modal-backdrop.open {
+display: flex;
+}
+
+.modal {
+background: #163a2b;
+border: 2px solid var(--accent);
+border-radius: 18px;
+padding: 20px;
+max-width: 460px;
+width: 100%;
+box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.modal h2 {
+margin: 0 0 10px;
+color: var(--accent);
+font-size: 22px;
+}
+
+table.score-table {
+width: 100%;
+border-collapse: collapse;
+margin: 12px 0 18px;
+font-size: 14px;
+}
+
+table.score-table th,
+table.score-table td {
+padding: 7px 8px;
+border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+text-align: left;
+}
+
+table.score-table td:nth-child(2),
+table.score-table td:nth-child(3) {
+text-align: center;
+font-weight: 700;
+}
+
+.modal-footer {
+display: flex;
+justify-content: flex-end;
+gap: 10px;
+}
+</style>
+</head>
+<body>
+
+<header>
+<div class="mode-boxes" role="group" aria-label="Modalità di gioco">
+<button type="button" class="mode-box active" id="mode-partita">Partita</button>
+<button type="button" class="mode-box" id="mode-solitaria">Partita Solitaria</button>
+</div>
+
+<div class="score-bar" id="score-bar">
+<span>Tu: <b id="p-total">0</b> pt</span>
+<span id="cpu-score-wrap">CPU: <b id="c-total">0</b> pt</span>
+<span>Mazzo: <b id="deck-count">0</b></span>
+</div>
+
+<div class="actions">
+<button type="button" class="action-btn secondary" id="btn-rules">Regole</button>
+<button type="button" class="action-btn" id="btn-new-match">Nuova Partita</button>
+</div>
+</header>
+
+<section class="zone" id="cpu-zone">
+<div class="zone-label">
+<span>CPU (<span id="cpu-cards-count">0</span> carte)</span>
+<span>Scope CPU: <b id="c-scope">0</b></span>
+</div>
+<div class="hand-row" id="cpu-hand"></div>
+</section>
+
+<section class="table-box" id="table-dropzone">
+<div class="status-banner" id="status-msg">Tocca o trascina una carta sul tavolo per giocare</div>
+<div class="table-row" id="table-cards"></div>
+</section>
+
+<section class="zone">
+<div class="zone-label">
+<span>La tua mano</span>
+<span>Tue Scope: <b id="p-scope">0</b></span>
+<span id="solitaire-taken-wrap" style="display:none;">Prese: <b id="p-taken-count">0</b></span>
+</div>
+<div class="hand-row" id="player-hand"></div>
+</section>
+
+<!-- Modale Punteggi -->
+<div class="modal-backdrop" id="score-modal">
+<div class="modal">
+<h2 id="modal-title">Fine Mazzo</h2>
+<div id="modal-subtitle"></div>
+<table class="score-table">
+<thead>
+<tr>
+<th>Voce</th>
+<th>Tu</th>
+<th id="col-cpu-header">CPU</th>
+</tr>
+</thead>
+<tbody id="score-rows"></tbody>
+</table>
+<div class="modal-footer">
+<button type="button" class="action-btn" id="btn-next-round">Prossimo Mazzo</button>
+</div>
+</div>
+</div>
+
+<!-- Modale Regole -->
+<div class="modal-backdrop" id="rules-modal">
+<div class="modal">
+<h2>Modalità e Regole</h2>
+<p style="font-size:14px; line-height:1.5; margin:0 0 12px;">
+• <b>Partita:</b> sfidi il computer fino a 11 punti con carte, denari, settebello, primiera e scope.<br>
+• <b>Partita Solitaria:</b> giochi da solo usando tutto il mazzo da 40 carte (3 carte in mano alla volta): fai prese e scope, e a fine mazzo vedi il punteggio totale ottenuto sul tuo mazzo.<br>
+• <b>Presa:</b> carta uguale sul tavolo oppure somma di carte uguale al valore giocato.<br>
+• <b>Scopa (+1 pt):</b> svuoti il tavolo (tranne sull'ultima carta dell'ultima mano).
+</p>
+<div class="modal-footer">
+<button type="button" class="action-btn" id="btn-close-rules">Ho capito</button>
+</div>
+</div>
+</div>
+
+<script>
+const SUITS = [
+{ id: 'denari', label: 'Denari', icon: '♦' },
+{ id: 'coppe', label: 'Coppe', icon: '♥' },
+{ id: 'spade', label: 'Spade', icon: '♠' },
+{ id: 'bastoni', label: 'Bastoni', icon: '♣' }
+];
+
+const PRIMIERA_MAP = { 7: 21, 6: 18, 1: 16, 5: 15, 4: 14, 3: 13, 2: 12, 8: 10, 9: 10, 10: 10 };
+const TARGET_SCORE = 11;
+
+let state = {
+mode: 'partita', // 'partita' | 'solitaria'
+deck: [],
+table: [],
+playerHand: [],
+cpuHand: [],
+playerWon: [],
+cpuWon: [],
+playerScope: 0,
+cpuScope: 0,
+playerTotal: 0,
+cpuTotal: 0,
+lastCapturer: null,
+selectedCardId: null,
+turn: 'player',
+roundOver: false
+};
+
+let cardSeq = 1;
+
+function createDeck() {
+const deck = [];
+for (const s of SUITS) {
+for (let v = 1; v <= 10; v++) {
+deck.push({
+id: cardSeq++,
+suit: s.id,
+suitLabel: s.label,
+icon: s.icon,
+value: v,
+label: v === 1 ? 'A' : String(v)
+});
+}
+}
+for (let i = deck.length - 1; i > 0; i--) {
+const j = Math.floor(Math.random() * (i + 1));
+[deck[i], deck[j]] = [deck[j], deck[i]];
+}
+return deck;
+}
+
+function dealHand() {
+if (state.mode === 'solitaria') {
+for (let i = 0; i < 3; i++) {
+if (state.deck.length) state.playerHand.push(state.deck.pop());
+}
+return;
+}
+
+for (let i = 0; i < 3; i++) {
+if (state.deck.length) state.playerHand.push(state.deck.pop());
+if (state.deck.length) state.cpuHand.push(state.deck.pop());
+}
+}
+
+function setMode(newMode) {
+state.mode = newMode;
+document.getElementById('mode-partita').classList.toggle('active', newMode === 'partita');
+document.getElementById('mode-solitaria').classList.toggle('active', newMode === 'solitaria');
+document.getElementById('cpu-zone').classList.toggle('hidden', newMode === 'solitaria');
+document.getElementById('cpu-score-wrap').style.display = newMode === 'solitaria' ? 'none' : '';
+document.getElementById('solitaire-taken-wrap').style.display = newMode === 'solitaria' ? '' : 'none';
+document.getElementById('col-cpu-header').style.display = newMode === 'solitaria' ? 'none' : '';
+closeScoreModal();
+startNewMatch();
+}
+
+function startNewMatch() {
+state.playerTotal = 0;
+state.cpuTotal = 0;
+startNewRound();
+}
+
+function startNewRound() {
+state.deck = createDeck();
+state.table = [];
+state.playerHand = [];
+state.cpuHand = [];
+state.playerWon = [];
+state.cpuWon = [];
+state.playerScope = 0;
+state.cpuScope = 0;
+state.lastCapturer = null;
+state.selectedCardId = null;
+state.turn = 'player';
+state.roundOver = false;
+
+for (let i = 0; i < 4; i++) {
+state.table.push(state.deck.pop());
+}
+dealHand();
+
+const modeText = state.mode === 'solitaria' ? 'Partita Solitaria' : 'Partita vs CPU';
+setStatus(`${modeText}: seleziona o trascina una carta sul tavolo.`);
+render();
+}
+
+function setStatus(msg) {
+document.getElementById('status-msg').textContent = msg;
+}
+
+function findSumCombinations(cards, target) {
+const results = [];
+function backtrack(start, current, sum) {
+if (sum === target && current.length > 0) {
+results.push([...current]);
+return;
+}
+if (sum > target) return;
+for (let i = start; i < cards.length; i++) {
+current.push(cards[i]);
+backtrack(i + 1, current, sum + cards[i].value);
+current.pop();
+}
+}
+backtrack(0, [], 0);
+return results;
+}
+
+function getValidCaptures(playedCard, tableCards) {
+const exactMatches = tableCards.filter(c => c.value === playedCard.value);
+if (exactMatches.length > 0) {
+return exactMatches.map(c => [c]);
+}
+return findSumCombinations(tableCards, playedCard.value);
+}
+
+function isLastCardOfDeckRound() {
+if (state.mode === 'solitaria') {
+return state.deck.length === 0 && state.playerHand.length === 0;
+}
+return state.deck.length === 0 && state.playerHand.length === 0 && state.cpuHand.length === 0;
+}
+
+function executePlay(who, card, chosenCapture = null) {
+const hand = who === 'player' ? state.playerHand : state.cpuHand;
+const idx = hand.findIndex(c => c.id === card.id);
+if (idx === -1) return;
+hand.splice(idx, 1);
+
+const combos = getValidCaptures(card, state.table);
+let capturedCards = [];
+
+if (combos.length > 0) {
+capturedCards = chosenCapture || combos[0];
+const capturedIds = new Set(capturedCards.map(c => c.id));
+state.table = state.table.filter(c => !capturedIds.has(c.id));
+
+const wonPile = who === 'player' ? state.playerWon : state.cpuWon;
+wonPile.push(card, ...capturedCards);
+state.lastCapturer = who;
+
+const actorName = who === 'player' ? 'Hai preso' : 'CPU ha preso';
+const takenText = capturedCards.map(c => `${c.label}${c.icon}`).join(', ');
+let scopaText = '';
+
+if (state.table.length === 0 && !isLastCardOfDeckRound()) {
+if (who === 'player') state.playerScope++;
+else state.cpuScope++;
+scopaText = ' — SCOPA! ✨';
+}
+setStatus(`${actorName} [${takenText}] con ${card.label}${card.icon}${scopaText}`);
+} else {
+state.table.push(card);
+const actorName = who === 'player' ? 'Hai giocato' : 'CPU ha giocato';
+setStatus(`${actorName} ${card.label}${card.icon} sul tavolo.`);
+}
+
+state.selectedCardId = null;
+advanceTurn(who);
+}
+
+function advanceTurn(justPlayed) {
+if (state.mode === 'solitaria') {
+if (state.playerHand.length === 0) {
+if (state.deck.length > 0) {
+dealHand();
+} else {
+finishRound();
+return;
+}
+}
+state.turn = 'player';
+render();
+return;
+}
+
+if (state.playerHand.length === 0 && state.cpuHand.length === 0) {
+if (state.deck.length > 0) {
+dealHand();
+} else {
+if (state.table.length > 0 && state.lastCapturer) {
+if (state.lastCapturer === 'player') state.playerWon.push(...state.table);
+else state.cpuWon.push(...state.table);
+state.table = [];
+}
+finishRound();
+return;
+}
+}
+
+if (justPlayed === 'player') {
+state.turn = 'cpu';
+render();
+setTimeout(cpuTurn, 650);
+} else {
+state.turn = 'player';
+render();
+}
+}
+
+function evaluateCardValueForCapture(cards) {
+let score = cards.length;
+for (const c of cards) {
+if (c.suit === 'denari') score += 2;
+if (c.suit === 'denari' && c.value === 7) score += 10;
+if (c.value === 7) score += 2;
+}
+return score;
+}
+
+function cpuTurn() {
+if (state.roundOver || state.mode !== 'partita' || state.turn !== 'cpu' || state.cpuHand.length === 0) return;
+
+let bestMove = null;
+let bestScore = -999;
+
+for (const card of state.cpuHand) {
+const combos = getValidCaptures(card, state.table);
+if (combos.length > 0) {
+for (const combo of combos) {
+const remaining = state.table.length - combo.length;
+let s = evaluateCardValueForCapture(combo);
+if (remaining === 0 && !isLastCardOfDeckRound()) s += 8;
+if (s > bestScore) {
+bestScore = s;
+bestMove = { card, combo };
+}
+}
+}
+}
+
+if (bestMove) {
+executePlay('cpu', bestMove.card, bestMove.combo);
+return;
+}
+
+let worstDiscard = state.cpuHand[0];
+let worstPenalty = 999;
+
+for (const card of state.cpuHand) {
+let penalty = card.value;
+if (card.suit === 'denari' && card.value === 7) penalty += 50;
+else if (card.suit === 'denari') penalty += 8;
+else if (card.value === 7) penalty += 6;
+if (penalty < worstPenalty) {
+worstPenalty = penalty;
+worstDiscard = card;
+}
+}
+
+executePlay('cpu', worstDiscard, null);
+}
+
+function calcPrimiera(cards) {
+let total = 0;
+for (const s of SUITS) {
+const ofSuit = cards.filter(c => c.suit === s.id);
+if (ofSuit.length === 0) return 0;
+const best = Math.max(...ofSuit.map(c => PRIMIERA_MAP[c.value] || 0));
+total += best;
+}
+return total;
+}
+
+function finishRound() {
+state.roundOver = true;
+state.turn = 'busy';
+
+const pCards = state.playerWon.length;
+const pDenari = state.playerWon.filter(c => c.suit === 'denari').length;
+const pSettebello = state.playerWon.some(c => c.suit === 'denari' && c.value === 7);
+const pPrim = calcPrimiera(state.playerWon);
+const ptScope = state.playerScope;
+
+if (state.mode === 'solitaria') {
+const ptCarte = pCards >= 20 ? 1 : 0;
+const ptDenari = pDenari >= 5 ? 1 : 0;
+const ptSette = pSettebello ? 1 : 0;
+const ptPrim = pPrim >= 60 ? 1 : 0;
+const roundP = ptCarte + ptDenari + ptSette + ptPrim + ptScope;
+
+state.playerTotal += roundP;
+render();
+
+const rows = [
+[`Carte prese (${pCards}/40)`, ptCarte],
+[`Denari presi (${pDenari}/10)`, ptDenari],
+['Settebello (7♦)', ptSette],
+[`Primiera (${pPrim} pt)`, ptPrim],
+['Scope', ptScope],
+['Punti del mazzo', roundP]
+];
+
+document.getElementById('score-rows').innerHTML = rows
+.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`)
+.join('');
+
+document.getElementById('modal-title').textContent = 'Fine Partita Solitaria';
+document.getElementById('modal-subtitle').textContent = `Punteggio accumulato: ${state.playerTotal} pt`;
+const nextBtn = document.getElementById('btn-next-round');
+nextBtn.textContent = 'Gioca Ancora';
+nextBtn.onclick = () => {
+closeScoreModal();
+startNewMatch();
+};
+document.getElementById('score-modal').classList.add('open');
+return;
+}
+
+const cCards = state.cpuWon.length;
+const ptCarte = pCards > cCards ? 1 : 0;
+const ctCarte = cCards > pCards ? 1 : 0;
+
+const cDenari = state.cpuWon.filter(c => c.suit === 'denari').length;
+const ptDenari = pDenari > cDenari ? 1 : 0;
+const ctDenari = cDenari > pDenari ? 1 : 0;
+
+const cSettebello = state.cpuWon.some(c => c.suit === 'denari' && c.value === 7);
+const ptSette = pSettebello ? 1 : 0;
+const ctSette = cSettebello ? 1 : 0;
+
+const cPrim = calcPrimiera(state.cpuWon);
+const ptPrim = pPrim > cPrim ? 1 : 0;
+const ctPrim = cPrim > pPrim ? 1 : 0;
+
+const ctScope = state.cpuScope;
+
+const roundP = ptCarte + ptDenari + ptSette + ptPrim + ptScope;
+const roundC = ctCarte + ctDenari + ctSette + ctPrim + ctScope;
+
+state.playerTotal += roundP;
+state.cpuTotal += roundC;
+
+render();
+
+const rows = [
+['Carte (' + pCards + ' vs ' + cCards + ')', ptCarte, ctCarte],
+['Denari (' + pDenari + ' vs ' + cDenari + ')', ptDenari, ctDenari],
+['Settebello', ptSette, ctSette],
+['Primiera (' + pPrim + ' vs ' + cPrim + ')', ptPrim, ctPrim],
+['Scope', ptScope, ctScope],
+['Punti del mazzo', roundP, roundC]
+];
+
+document.getElementById('score-rows').innerHTML = rows
+.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`)
+.join('');
+
+const matchFinished =
+(state.playerTotal >= TARGET_SCORE || state.cpuTotal >= TARGET_SCORE) &&
+state.playerTotal !== state.cpuTotal;
+
+const modalTitle = document.getElementById('modal-title');
+const modalSub = document.getElementById('modal-subtitle');
+const nextBtn = document.getElementById('btn-next-round');
+
+if (matchFinished) {
+modalTitle.textContent = state.playerTotal > state.cpuTotal
+? 'Hai vinto la partita! 🏆'
+: 'Ha vinto la CPU!';
+modalSub.textContent = `Totale: Tu ${state.playerTotal} — CPU ${state.cpuTotal} (obiettivo ${TARGET_SCORE} pt)`;
+nextBtn.textContent = 'Nuova Partita';
+nextBtn.onclick = () => {
+closeScoreModal();
+startNewMatch();
+};
+} else {
+modalTitle.textContent = 'Risultato del Mazzo';
+modalSub.textContent = `Totale parziale: Tu ${state.playerTotal} — CPU ${state.cpuTotal}`;
+nextBtn.textContent = 'Prossimo Mazzo';
+nextBtn.onclick = () => {
+closeScoreModal();
+startNewRound();
+};
+}
+
+document.getElementById('score-modal').classList.add('open');
+}
+
+function closeScoreModal() {
+document.getElementById('score-modal').classList.remove('open');
+}
+
+function createCardElement(card, faceDown = false) {
+const el = document.createElement('div');
+el.className = `card ${faceDown ? 'back' : 'suit-' + card.suit}`;
+if (faceDown) return el;
+
+el.dataset.cardId = card.id;
+el.innerHTML = `
+<div class="c-top">
+<span>${card.label}</span>
+<span>${card.icon}</span>
+</div>
+<div class="c-center">
+<span class="suit-icon">${card.icon}</span>
+<span class="suit-name">${card.suitLabel}</span>
+</div>
+<div class="c-bot">
+<span>${card.label}</span>
+<span>${card.icon}</span>
+</div>
+`;
+return el;
+}
+
+function render() {
+document.getElementById('p-total').textContent = state.playerTotal;
+document.getElementById('c-total').textContent = state.cpuTotal;
+document.getElementById('deck-count').textContent = state.deck.length;
+document.getElementById('cpu-cards-count').textContent = state.cpuHand.length;
+document.getElementById('p-scope').textContent = state.playerScope;
+document.getElementById('c-scope').textContent = state.cpuScope;
+document.getElementById('p-taken-count').textContent = state.playerWon.length;
+
+const cpuEl = document.getElementById('cpu-hand');
+cpuEl.innerHTML = '';
+if (state.mode === 'partita') {
+for (let i = 0; i < state.cpuHand.length; i++) {
+cpuEl.appendChild(createCardElement(null, true));
+}
+}
+
+const highlightedIds = new Set();
+if (state.turn === 'player' && state.selectedCardId != null) {
+const sel = state.playerHand.find(c => c.id === state.selectedCardId);
+if (sel) {
+const combos = getValidCaptures(sel, state.table);
+for (const combo of combos) {
+for (const tc of combo) highlightedIds.add(tc.id);
+}
+}
+}
+
+const tableEl = document.getElementById('table-cards');
+tableEl.innerHTML = '';
+for (const tc of state.table) {
+const el = createCardElement(tc, false);
+if (highlightedIds.has(tc.id)) el.classList.add('highlight-capture');
+el.addEventListener('click', () => {
+if (state.turn !== 'player' || state.selectedCardId == null) return;
+const sel = state.playerHand.find(c => c.id === state.selectedCardId);
+if (!sel) return;
+const combos = getValidCaptures(sel, state.table);
+const matchingCombo = combos.find(combo => combo.some(c => c.id === tc.id));
+executePlay('player', sel, matchingCombo || null);
+});
+tableEl.appendChild(el);
+}
+
+const playerEl = document.getElementById('player-hand');
+playerEl.innerHTML = '';
+for (const pc of state.playerHand) {
+const el = createCardElement(pc, false);
+if (pc.id === state.selectedCardId) el.classList.add('selected');
+
+el.addEventListener('click', (e) => {
+if (e.dataset?.wasDragged) return;
+if (state.turn !== 'player') return;
+if (state.selectedCardId === pc.id) {
+executePlay('player', pc, null);
+} else {
+state.selectedCardId = pc.id;
+render();
+}
+});
+
+attachDragSupport(el, pc);
+playerEl.appendChild(el);
+}
+}
+
+function attachDragSupport(cardEl, cardObj) {
+let startX = 0, startY = 0, dragging = false, ghost = null;
+
+function onPointerDown(e) {
+if (state.turn !== 'player') return;
+startX = e.clientX;
+startY = e.clientY;
+dragging = false;
+cardEl.setPointerCapture(e.pointerId);
+}
+
+function onPointerMove(e) {
+if (!cardEl.hasPointerCapture(e.pointerId)) return;
+const dx = e.clientX - startX;
+const dy = e.clientY - startY;
+if (!dragging && Math.hypot(dx, dy) > 10) {
+dragging = true;
+state.selectedCardId = cardObj.id;
+ghost = createCardElement(cardObj, false);
+ghost.classList.add('dragging-ghost');
+document.body.appendChild(ghost);
+}
+if (dragging && ghost) {
+ghost.style.left = `${e.clientX}px`;
+ghost.style.top = `${e.clientY}px`;
+}
+}
+
+function onPointerUp(e) {
+if (!cardEl.hasPointerCapture(e.pointerId)) return;
+cardEl.releasePointerCapture(e.pointerId);
+if (ghost) {
+ghost.remove();
+ghost = null;
+}
+if (dragging) {
+e.dataset = { wasDragged: true };
+const dropZone = document.getElementById('table-dropzone').getBoundingClientRect();
+const overTable =
+e.clientX >= dropZone.left &&
+e.clientX <= dropZone.right &&
+e.clientY >= dropZone.top &&
+e.clientY <= dropZone.bottom;
+
+if (overTable && state.turn === 'player') {
+executePlay('player', cardObj, null);
+} else {
+render();
+}
+}
+}
+
+cardEl.addEventListener('pointerdown', onPointerDown);
+cardEl.addEventListener('pointermove', onPointerMove);
+cardEl.addEventListener('pointerup', onPointerUp);
+}
+
+document.getElementById('table-dropzone').addEventListener('click', (e) => {
+if (e.target.closest('.card')) return;
+if (state.turn !== 'player' || state.selectedCardId == null) return;
+const sel = state.playerHand.find(c => c.id === state.selectedCardId);
+if (sel) executePlay('player', sel, null);
+});
+
+document.getElementById('mode-partita').addEventListener('click', () => setMode('partita'));
+document.getElementById('mode-solitaria').addEventListener('click', () => setMode('solitaria'));
+document.getElementById('btn-new-match').addEventListener('click', startNewMatch);
+document.getElementById('btn-rules').addEventListener('click', () => {
+document.getElementById('rules-modal').classList.add('open');
+});
+document.getElementById('btn-close-rules').addEventListener('click', () => {
+document.getElementById('rules-modal').classList.remove('open');
+});
+
+startNewMatch();
+</script>
+</body>
+</html>
